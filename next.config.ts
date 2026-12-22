@@ -4,8 +4,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // cast photos and film stills from TMDB
-    remotePatterns: [new URL("https://image.tmdb.org/t/p/**")],
+    // Posters, cast photos and film stills come straight from TMDB's CDN in ready-made sizes
+    // (see the loader), so Vercel's image optimizer is never used: no billed transformations.
+    // With no remotePatterns, /_next/image also refuses TMDB URLs if anyone requests it directly.
+    loader: "custom",
+    loaderFile: "./src/lib/tmdb-image-loader.ts",
   },
 };
 
