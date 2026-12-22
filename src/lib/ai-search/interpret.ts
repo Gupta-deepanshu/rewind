@@ -56,6 +56,11 @@ const COMMENT_MAX = 160;
 export const DEFAULT_TIMEOUT_MS = 15_000;
 /** A model with another one behind it gets less time and no retry: the next one is the retry. */
 export const FAILOVER_TIMEOUT_MS = 10_000;
+/**
+ * Output tokens per model turn. An answer is a few short tool calls, but both models reason
+ * first and reasoning counts towards this, so it is generous: it only stops a runaway turn.
+ */
+export const MAX_OUTPUT_TOKENS = 4096;
 
 /**
  * The shape the model is asked to submit. Kept loose on purpose: sanitizeFilters checks it field
@@ -152,6 +157,7 @@ async function askOne(m: ModelOption, query: string, opts: InterpretOptions, has
       toolChoice: "required",
       stopWhen: [hasToolCall("submit_filters"), isStepCount(opts.maxSteps ?? 6)],
       temperature: 0,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       maxRetries: hasBackup ? 0 : 1,
       timeout: opts.timeoutMs ?? (hasBackup ? FAILOVER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
       onStepFinish: process.env.NODE_ENV === "development" ? (s) => logStep(m.label, s) : undefined,

@@ -131,10 +131,14 @@ async function movieOrNull(id: number): Promise<RawDetails | null> {
   }
 }
 
-
+/**
+ * Lists and discover pages are cached for days, not hours: the shelves built from them change
+ * slowly, and every refresh of a prerendered page is a paid ISR write on Vercel. Only today's
+ * picks (tmdbDailyPicks) still refresh hourly, so the set changes soon after midnight.
+ */
 async function list(path: string, params: Record<string, string | number>): Promise<RawMovie[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   const page = await tmdb<RawPage>(path, { language: "en-US", include_adult: "false", ...params });
   return page.results;
 }
@@ -167,7 +171,7 @@ async function personOrNull(id: number): Promise<RawPerson | null> {
 /** One page of a list, with how many pages there are (discover answers at most 500). */
 async function listPage(path: string, params: Record<string, string | number>): Promise<Required<RawPage>> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   const page = await tmdb<RawPage>(path, { language: "en-US", include_adult: "false", ...params });
   return { results: page.results, total_pages: Math.min(page.total_pages ?? 1, 500) };
 }
@@ -603,7 +607,7 @@ const MAX_AISLE_PAGES = 25;
 // These read today's date (for "released by today"), so the whole answer is cached, as with tmdbDailyPicks.
 export async function tmdbAislePage(slug: string, sort: AisleSort, decade: number | undefined, page: number): Promise<AislePageData | undefined> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   const index = GENRE_AISLES.findIndex((g) => g.slug === slug);
   if (index < 0) return undefined;
   const genre = GENRE_AISLES[index];
@@ -632,7 +636,7 @@ export async function tmdbAislePage(slug: string, sort: AisleSort, decade: numbe
 /** One shelf per aisle: the aisle's best-rated films. */
 export async function tmdbAisleIndex(): Promise<ShelfData[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   return Promise.all(
     GENRE_AISLES.map(async (g, i) => {
       const page = await listPage("/discover/movie", { ...discoverParams("top"), "vote_count.gte": 1500, with_genres: g.id, page: 1 });
@@ -647,7 +651,7 @@ const decadeShelf = async (decade: number, sort: AisleSort, extra: Record<string
 
 export async function tmdbDecadePage(decade: number): Promise<DecadePageData> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   // the full decade: "the 20s" would mean both the 1920s and the 2020s
   const label = `the ${decade}s`;
   const [best, popular, ...genres] = await Promise.all([
@@ -670,7 +674,7 @@ export async function tmdbDecadePage(decade: number): Promise<DecadePageData> {
 /** One shelf per decade: its best-rated films. */
 export async function tmdbDecadeIndex(decades: number[]): Promise<ShelfData[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   return Promise.all(
     decades.map(async (decade) => ({
       slug: `${decade}s`,
@@ -725,7 +729,7 @@ export async function tmdbBoxSetPage(id: number): Promise<BoxSetPageData | undef
 
 export async function tmdbNewArrivals(): Promise<NewArrivalsData> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   const now = today();
   const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const [nextWeek, later] = [inDays(7), inDays(14)];
